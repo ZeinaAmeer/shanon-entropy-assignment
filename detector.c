@@ -1,3 +1,4 @@
+
 #include "detector.h"
 
 #include <dirent.h>
@@ -27,7 +28,9 @@ double shannon_entropy(const uint8_t *buf, size_t len)
 
     for (size_t i = 0; i < 256; ++i) {
         if (frequencies[i] != 0) {
-            double probability = (double)frequencies[i] / (double)len;
+            double probability =
+                (double)frequencies[i] / (double)len;
+
             entropy -= probability * log2(probability);
         }
     }
@@ -49,23 +52,27 @@ int looks_encrypted(const char *path, double threshold)
     }
 
     fd = open(path, O_RDONLY | O_NOFOLLOW);
+
     if (fd < 0) {
         return -1;
     }
 
-    if (fstat(fd, &file_info) != 0 || !S_ISREG(file_info.st_mode)) {
+    if (fstat(fd, &file_info) != 0 ||
+        !S_ISREG(file_info.st_mode)) {
         close(fd);
         return -1;
     }
 
     buffer = malloc(SAMPLE_SIZE);
+
     if (buffer == NULL) {
         close(fd);
         return -1;
     }
 
     while (used < SAMPLE_SIZE) {
-        ssize_t amount = read(fd, buffer + used, SAMPLE_SIZE - used);
+        ssize_t amount =
+            read(fd, buffer + used, SAMPLE_SIZE - used);
 
         if (amount > 0) {
             used += (size_t)amount;
@@ -88,11 +95,13 @@ int looks_encrypted(const char *path, double threshold)
     {
         double entropy = shannon_entropy(buffer, used);
         free(buffer);
+
         return entropy >= threshold ? 1 : 0;
     }
 }
 
-size_t scan_dir(const char *dir, double threshold, char **flagged, size_t max)
+size_t scan_dir(const char *dir, double threshold,
+                char **flagged, size_t max)
 {
     DIR *directory;
     struct dirent *entry;
@@ -103,18 +112,22 @@ size_t scan_dir(const char *dir, double threshold, char **flagged, size_t max)
         return 0;
     }
 
-    /* Reject a symlink (or a non-directory) as the directory argument. */
-    if (lstat(dir, &dir_info) != 0 || S_ISLNK(dir_info.st_mode) ||
+    /* Reject symbolic links and non-directories. */
+    if (lstat(dir, &dir_info) != 0 ||
+        S_ISLNK(dir_info.st_mode) ||
         !S_ISDIR(dir_info.st_mode)) {
         return 0;
     }
 
     directory = opendir(dir);
+
     if (directory == NULL) {
         return 0;
     }
 
-    while (count < max && (entry = readdir(directory)) != NULL) {
+    while (count < max &&
+           (entry = readdir(directory)) != NULL) {
+
         size_t dir_len;
         size_t name_len;
         size_t path_len;
@@ -129,24 +142,30 @@ size_t scan_dir(const char *dir, double threshold, char **flagged, size_t max)
 
         dir_len = strlen(dir);
         name_len = strlen(entry->d_name);
-        path_len = dir_len + name_len + 2; /* slash and terminating NUL */
+        path_len = dir_len + name_len + 2;
+
         full_path = malloc(path_len);
+
         if (full_path == NULL) {
             break;
         }
 
         if (dir_len > 0 && dir[dir_len - 1] == '/') {
-            (void)snprintf(full_path, path_len, "%s%s", dir, entry->d_name);
+            (void)snprintf(full_path, path_len,
+                           "%s%s", dir, entry->d_name);
         } else {
-            (void)snprintf(full_path, path_len, "%s/%s", dir, entry->d_name);
+            (void)snprintf(full_path, path_len,
+                           "%s/%s", dir, entry->d_name);
         }
 
-        if (lstat(full_path, &info) != 0 || !S_ISREG(info.st_mode)) {
+        if (lstat(full_path, &info) != 0 ||
+            !S_ISREG(info.st_mode)) {
             free(full_path);
             continue;
         }
 
         result = looks_encrypted(full_path, threshold);
+
         if (result == 1) {
             flagged[count++] = full_path;
         } else {
@@ -155,5 +174,8 @@ size_t scan_dir(const char *dir, double threshold, char **flagged, size_t max)
     }
 
     closedir(directory);
+
     return count;
 }
+
+/* Assignment implementation complete. */
